@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
+/** Same as the mobile_image <source> in FrontpageHeroSlideshow. */
+const PORTRAIT_QUERY = "(orientation: portrait)";
+
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 function subscribeReducedMotion(onChange: () => void) {
@@ -20,6 +23,13 @@ function usePrefersReducedMotion(): boolean {
 
 interface HeroVideoProps {
   src: string;
+  /**
+   * Optional portrait version (T-225 mobile_video). Offered as a <source> with
+   * the same portrait query as mobile_image, before the normal video, so a
+   * portrait phone picks it and landscape/desktop keeps `src`. The browser picks
+   * once, when the video loads; only the picked file is downloaded.
+   */
+  mobileSrc?: string | null;
   /** Shown before the first frame, and the only thing shown with reduced motion. */
   poster?: string;
   /** True while this slide is the one on screen; other slides stay paused. */
@@ -40,6 +50,7 @@ interface HeroVideoProps {
  */
 export default function HeroVideo({
   src,
+  mobileSrc,
   poster,
   active,
   className,
@@ -63,7 +74,8 @@ export default function HeroVideo({
   return (
     <video
       ref={videoRef}
-      src={src}
+      // With a portrait version, the sources pick the file; a src attribute would win over them.
+      src={mobileSrc ? undefined : src}
       poster={poster}
       preload="metadata"
       loop
@@ -74,6 +86,13 @@ export default function HeroVideo({
       aria-hidden="true"
       tabIndex={-1}
       className={className}
-    />
+    >
+      {mobileSrc ? (
+        <>
+          <source src={mobileSrc} media={PORTRAIT_QUERY} type="video/mp4" />
+          <source src={src} type="video/mp4" />
+        </>
+      ) : null}
+    </video>
   );
 }

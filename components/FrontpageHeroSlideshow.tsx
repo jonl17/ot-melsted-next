@@ -28,6 +28,8 @@ interface Slide {
   mobile_image?: ImageField;
   /** Optional video (T-225); missing until the fields exist in Prismic. Without it the slide is just the image. */
   video?: LinkToMediaField;
+  /** Optional portrait-phone version of the video (T-225). */
+  mobile_video?: LinkToMediaField;
   /** "Split screen" puts the video next to the image; anything else is full screen. */
   video_layout?: string | null;
   /** Optional poster; falls back to the slide image. */
@@ -43,13 +45,20 @@ function videoUrl(slide: Slide): string | null {
     : null;
 }
 
+function mobileVideoUrl(slide: Slide): string | null {
+  return slide.mobile_video && isFilled.linkToMedia(slide.mobile_video)
+    ? slide.mobile_video.url
+    : null;
+}
+
 function isSplit(slide: Slide): boolean {
   return slide.video_layout === "Split screen";
 }
 
 /**
  * Preview-only (T-225): on Vercel preview builds, ?hero=full, ?hero=split or
- * ?hero=split-right puts a small sample clip on the first slide, so the
+ * ?hero=split-right puts a small sample clip on the first slide (with a
+ * portrait clip as mobile_video; ?hero=no-mobile is full screen without it), so the
  * layouts can be seen before the Prismic fields exist. NEXT_PUBLIC_HERO_FIXTURE
  * is set by next.config.ts on preview builds only; on production it is empty,
  * this is never used and the bundler drops it. Delete this block, the
@@ -78,6 +87,15 @@ function fixtureSlide(slide: Slide, mode: string | null): Slide {
     return {
       ...slide,
       video: file("/preview-fixtures/hero-sample.mp4"),
+      mobile_video: file("/preview-fixtures/hero-sample-portrait.mp4"),
+      video_poster: poster,
+      video_layout: "Full screen",
+    };
+  }
+  if (mode === "no-mobile") {
+    return {
+      ...slide,
+      video: file("/preview-fixtures/hero-sample.mp4"),
       video_poster: poster,
       video_layout: "Full screen",
     };
@@ -86,6 +104,7 @@ function fixtureSlide(slide: Slide, mode: string | null): Slide {
     return {
       ...slide,
       video: file("/preview-fixtures/hero-sample.mp4"),
+      mobile_video: file("/preview-fixtures/hero-sample-portrait.mp4"),
       video_poster: poster,
       video_layout: "Split screen",
       video_on_right: mode === "split-right",
@@ -215,6 +234,7 @@ function SlideMedia({ slide, eager, active }: SlideMediaProps) {
     return (
       <HeroVideo
         src={src}
+        mobileSrc={mobileVideoUrl(slide)}
         poster={poster}
         active={active}
         className="absolute inset-0 h-full w-full object-cover"
@@ -226,6 +246,7 @@ function SlideMedia({ slide, eager, active }: SlideMediaProps) {
     <div key="video" className="relative h-full overflow-hidden">
       <HeroVideo
         src={src}
+        mobileSrc={mobileVideoUrl(slide)}
         poster={poster}
         active={active}
         className="absolute inset-0 h-full w-full object-cover"

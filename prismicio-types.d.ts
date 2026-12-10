@@ -465,6 +465,16 @@ export interface FrontpageHeroSliceSliceDefaultPrimarySlidesItem {
   video: prismic.LinkToMediaField<prismic.FieldState, never>;
 
   /**
+   * mobile video (optional, portrait phones; falls back to the video) field in *FrontpageHeroSlice → Default → Primary → slides*
+   *
+   * - **Field Type**: Link to Media
+   * - **Placeholder**: *Upload an mp4 to the Media Library*
+   * - **API ID Path**: frontpage_hero_slice.default.primary.slides[].mobile_video
+   * - **Documentation**: https://prismic.io/docs/fields/link
+   */
+  mobile_video: prismic.LinkToMediaField<prismic.FieldState, never>;
+
+  /**
    * video layout (when a video is added) field in *FrontpageHeroSlice → Default → Primary → slides*
    *
    * - **Field Type**: Select

@@ -42,6 +42,14 @@
                   "select": "media"
                 }
               },
+              "mobile_video": {
+                "type": "Link",
+                "config": {
+                  "label": "mobile video (optional, portrait phones; falls back to the video)",
+                  "placeholder": "Upload an mp4 to the Media Library",
+                  "select": "media"
+                }
+              },
               "video_layout": {
                 "type": "Select",
                 "config": {
