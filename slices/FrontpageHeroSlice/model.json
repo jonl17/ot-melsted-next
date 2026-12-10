@@ -33,6 +33,43 @@
                   "constraint": {},
                   "thumbnails": []
                 }
+              },
+              "video": {
+                "type": "Link",
+                "config": {
+                  "label": "video (optional; muted loop, mp4)",
+                  "placeholder": "Upload an mp4 to the Media Library",
+                  "select": "media"
+                }
+              },
+              "video_layout": {
+                "type": "Select",
+                "config": {
+                  "label": "video layout (when a video is added)",
+                  "placeholder": "Full screen",
+                  "options": [
+                    "Full screen",
+                    "Split screen"
+                  ],
+                  "default_value": "Full screen"
+                }
+              },
+              "video_poster": {
+                "type": "Image",
+                "config": {
+                  "label": "video poster (optional; shown before the video plays and with reduced motion; falls back to the image)",
+                  "constraint": {},
+                  "thumbnails": []
+                }
+              },
+              "video_on_right": {
+                "type": "Boolean",
+                "config": {
+                  "label": "video on right (split screen)",
+                  "default_value": false,
+                  "placeholder_true": "video right, image left",
+                  "placeholder_false": "video left, image right"
+                }
               }
             }
           }

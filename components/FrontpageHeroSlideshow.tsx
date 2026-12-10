@@ -1,13 +1,15 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ImageField,
+  LinkToMediaField,
   asImageSrc,
   asImageWidthSrcSet,
   isFilled,
 } from "@prismicio/client";
+import HeroVideo from "@/components/HeroVideo";
 import { useTheme } from "@/contexts/ThemeContext";
 import { analyzeImageBrightness } from "@/utils/imageAnalysis";
 import {
@@ -24,6 +26,85 @@ interface Slide {
   image: ImageField;
   /** Optional portrait-phone version (T-201 #3); missing until the field exists in Prismic. */
   mobile_image?: ImageField;
+  /** Optional video (T-225); missing until the fields exist in Prismic. Without it the slide is just the image. */
+  video?: LinkToMediaField;
+  /** "Split screen" puts the video next to the image; anything else is full screen. */
+  video_layout?: string | null;
+  /** Optional poster; falls back to the slide image. */
+  video_poster?: ImageField;
+  /** Split screen: video on the right, image on the left. */
+  video_on_right?: boolean;
+}
+
+/** The video file's URL, or null if the slide has no video. */
+function videoUrl(slide: Slide): string | null {
+  return slide.video && isFilled.linkToMedia(slide.video)
+    ? slide.video.url
+    : null;
+}
+
+function isSplit(slide: Slide): boolean {
+  return slide.video_layout === "Split screen";
+}
+
+/**
+ * Preview-only (T-225): on Vercel preview builds, ?hero=full, ?hero=split or
+ * ?hero=split-right puts a small sample clip on the first slide, so the
+ * layouts can be seen before the Prismic fields exist. NEXT_PUBLIC_HERO_FIXTURE
+ * is set by next.config.ts on preview builds only; on production it is empty,
+ * this is never used and the bundler drops it. Delete this block, the
+ * next.config.ts line and public/preview-fixtures/ once the editors have
+ * signed off.
+ */
+function subscribeNothing() {
+  return () => {};
+}
+
+const HERO_FIXTURE_ENABLED = process.env.NEXT_PUBLIC_HERO_FIXTURE === "1";
+
+function fixtureSlide(slide: Slide, mode: string | null): Slide {
+  if (!mode) return slide;
+  const file = (path: string) =>
+    ({ link_type: "Media", url: path }) as unknown as LinkToMediaField;
+  const poster = {
+    url: "/preview-fixtures/hero-sample-poster.jpg",
+    dimensions: { width: 1280, height: 720 },
+    alt: null,
+    copyright: null,
+    id: "hero-fixture-poster",
+    edit: { x: 0, y: 0, zoom: 1, background: "transparent" },
+  } as unknown as ImageField;
+  if (mode === "full") {
+    return {
+      ...slide,
+      video: file("/preview-fixtures/hero-sample.mp4"),
+      video_poster: poster,
+      video_layout: "Full screen",
+    };
+  }
+  if (mode === "split" || mode === "split-right") {
+    return {
+      ...slide,
+      video: file("/preview-fixtures/hero-sample.mp4"),
+      video_poster: poster,
+      video_layout: "Split screen",
+      video_on_right: mode === "split-right",
+    };
+  }
+  return slide;
+}
+
+/** Poster for the video: the poster field if set, else the slide image. */
+function posterUrl(slide: Slide): string | undefined {
+  const field =
+    slide.video_poster && isFilled.image(slide.video_poster)
+      ? slide.video_poster
+      : isFilled.image(slide.image)
+        ? slide.image
+        : null;
+  return field
+    ? (asImageSrc(field, { w: 1920, auto: ["format", "compress"] }) ?? undefined)
+    : undefined;
 }
 
 /** Same widths as before plus 1920, which a 1440px desktop screen picks (as with next/image). */
@@ -38,6 +119,9 @@ function hasMobileImage(slide: Slide): boolean {
 
 /** The image actually on screen, for the brightness check behind the logo colour. */
 function shownImageUrl(slide: Slide): string | null | undefined {
+  if (videoUrl(slide) && !isSplit(slide)) {
+    return slide.video_poster?.url || slide.image?.url;
+  }
   if (hasMobileImage(slide) && window.matchMedia(PORTRAIT_QUERY).matches) {
     return slide.mobile_image?.url;
   }
@@ -47,6 +131,9 @@ function shownImageUrl(slide: Slide): string | null | undefined {
 interface SlideImageProps {
   slide: Slide;
   eager: boolean;
+  /** Split screen: the image fills its half and is cropped to fit, like the project pairs. */
+  cover?: boolean;
+  sizes?: string;
 }
 
 /**
@@ -56,18 +143,23 @@ interface SlideImageProps {
  * blurred copy of itself, instead of a centre crop that cut most of it off.
  * A <picture> lets the browser download only the version it shows.
  */
-function SlideImage({ slide, eager }: SlideImageProps) {
+function SlideImage({
+  slide,
+  eager,
+  cover = false,
+  sizes = "100vw",
+}: SlideImageProps) {
   if (!isFilled.image(slide.image)) return null;
   const desktop = asImageWidthSrcSet(slide.image, { widths: SLIDE_WIDTHS });
   const mobile =
-    slide.mobile_image && isFilled.image(slide.mobile_image)
+    !cover && slide.mobile_image && isFilled.image(slide.mobile_image)
       ? asImageWidthSrcSet(slide.mobile_image, { widths: SLIDE_WIDTHS })
       : null;
   const loading = eager ? "eager" : "lazy";
 
   return (
     <>
-      {!mobile ? (
+      {!mobile && !cover ? (
         // Tiny blurred fill behind the uncropped portrait layout; never shown in landscape.
         // eslint-disable-next-line @next/next/no-img-element -- imgix URL, 64px decorative fill
         <img
@@ -80,21 +172,82 @@ function SlideImage({ slide, eager }: SlideImageProps) {
       ) : null}
       <picture>
         {mobile ? (
-          <source media={PORTRAIT_QUERY} srcSet={mobile.srcset} sizes="100vw" />
+          <source media={PORTRAIT_QUERY} srcSet={mobile.srcset} sizes={sizes} />
         ) : null}
         <img
           src={desktop.src}
           srcSet={desktop.srcset}
-          sizes="100vw"
+          sizes={sizes}
           alt=""
           loading={loading}
           fetchPriority={eager ? "high" : "auto"}
           className={`absolute inset-0 h-full w-full object-cover ${
-            mobile ? "" : "portrait:object-contain"
+            mobile || cover ? "" : "portrait:object-contain"
           }`}
         />
       </picture>
     </>
+  );
+}
+
+interface SlideMediaProps {
+  slide: Slide;
+  eager: boolean;
+  active: boolean;
+}
+
+/**
+ * What one slide shows (T-225). No video: the image, exactly as before.
+ * Video, full screen: the video fills the screen over its poster.
+ * Video, split screen: the project pages' two-column row (`project-row`), the
+ * video in one half and the image in the other, stacked on phones.
+ */
+function SlideMedia({ slide, eager, active }: SlideMediaProps) {
+  const src = videoUrl(slide);
+  if (!src) return <SlideImage slide={slide} eager={eager} />;
+
+  const poster = posterUrl(slide);
+
+  // Split screen needs an image for the other half; without one, go full screen.
+  if (!isSplit(slide) || !isFilled.image(slide.image)) {
+    return (
+      <HeroVideo
+        src={src}
+        poster={poster}
+        active={active}
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+    );
+  }
+
+  const video = (
+    <div key="video" className="relative h-full overflow-hidden">
+      <HeroVideo
+        src={src}
+        poster={poster}
+        active={active}
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+    </div>
+  );
+  const image = (
+    <div key="image" className="relative h-full overflow-hidden">
+      <SlideImage
+        slide={slide}
+        eager={eager}
+        cover
+        sizes="(min-width: 1024px) 50vw, 100vw"
+      />
+    </div>
+  );
+
+  return (
+    <div
+      className="project-row project-row--full hero-split absolute inset-0"
+      style={{ ["--project-cols" as string]: 2 }}
+    >
+      {slide.video_on_right ? [image, video] : [video, image]}
+    </div>
   );
 }
 
@@ -105,9 +258,24 @@ interface FrontpageHeroSlideshowProps {
 const sectionVariants = getSectionVariants();
 
 export default function FrontpageHeroSlideshow({
-  slides,
+  slides: cmsSlides,
   interval = slideshowConfig.slideInterval,
 }: FrontpageHeroSlideshowProps) {
+  const fixtureMode = useSyncExternalStore(
+    subscribeNothing,
+    () =>
+      HERO_FIXTURE_ENABLED
+        ? new URLSearchParams(window.location.search).get("hero")
+        : null,
+    () => null,
+  );
+  const slides = useMemo(
+    () =>
+      HERO_FIXTURE_ENABLED && fixtureMode && cmsSlides.length > 0
+        ? [fixtureSlide(cmsSlides[0], fixtureMode), ...cmsSlides.slice(1)]
+        : cmsSlides,
+    [cmsSlides, fixtureMode],
+  );
   const [currentIndex, setCurrentIndex] = useState(0);
   const [lastInteraction, setLastInteraction] = useState(0);
   const { setIsDark, activeSection, previousSection } = useTheme();
@@ -171,7 +339,11 @@ export default function FrontpageHeroSlideshow({
               transition={getFramerTransitionConfig()}
               className="absolute inset-0 w-full h-full overflow-hidden"
             >
-              <SlideImage slide={slide} eager={index === 0} />
+              <SlideMedia
+                slide={slide}
+                eager={index === 0}
+                active={index === currentIndex}
+              />
             </motion.div>
           ))}
 

@@ -453,6 +453,46 @@ export interface FrontpageHeroSliceSliceDefaultPrimarySlidesItem {
    * - **Documentation**: https://prismic.io/docs/fields/image
    */
   mobile_image: prismic.ImageField<never>;
+
+  /**
+   * video (optional; muted loop, mp4) field in *FrontpageHeroSlice → Default → Primary → slides*
+   *
+   * - **Field Type**: Link to Media
+   * - **Placeholder**: *Upload an mp4 to the Media Library*
+   * - **API ID Path**: frontpage_hero_slice.default.primary.slides[].video
+   * - **Documentation**: https://prismic.io/docs/fields/link
+   */
+  video: prismic.LinkToMediaField<prismic.FieldState, never>;
+
+  /**
+   * video layout (when a video is added) field in *FrontpageHeroSlice → Default → Primary → slides*
+   *
+   * - **Field Type**: Select
+   * - **Placeholder**: *Full screen*
+   * - **API ID Path**: frontpage_hero_slice.default.primary.slides[].video_layout
+   * - **Documentation**: https://prismic.io/docs/fields/select
+   */
+  video_layout: prismic.SelectField<"Full screen" | "Split screen", "filled">;
+
+  /**
+   * video poster (optional; shown before the video plays and with reduced motion; falls back to the image) field in *FrontpageHeroSlice → Default → Primary → slides*
+   *
+   * - **Field Type**: Image
+   * - **Placeholder**: *None*
+   * - **API ID Path**: frontpage_hero_slice.default.primary.slides[].video_poster
+   * - **Documentation**: https://prismic.io/docs/fields/image
+   */
+  video_poster: prismic.ImageField<never>;
+
+  /**
+   * video on right (split screen) field in *FrontpageHeroSlice → Default → Primary → slides*
+   *
+   * - **Field Type**: Boolean
+   * - **Placeholder**: *video left, image right*
+   * - **API ID Path**: frontpage_hero_slice.default.primary.slides[].video_on_right
+   * - **Documentation**: https://prismic.io/docs/fields/boolean
+   */
+  video_on_right: prismic.BooleanField;
 }
 
 /**
