@@ -102,6 +102,8 @@ function posterUrl(slide: Slide): string | undefined {
       : isFilled.image(slide.image)
         ? slide.image
         : null;
+  // Preview fixture poster is a same-origin path; imgix params only apply to Prismic URLs.
+  if (field?.url?.startsWith("/")) return field.url;
   return field
     ? (asImageSrc(field, { w: 1920, auto: ["format", "compress"] }) ?? undefined)
     : undefined;
