@@ -120,6 +120,16 @@
   object-fit: cover;
 }
 
+/* Front-page slide with a split video/image (T-225): the project pages' two-column row,
+   stretched to the screen. Two halves side by side from lg, stacked (half the height each)
+   below, 20px apart like the project pairs on desktop. */
+.hero-split {
+  --hero-split-gap: 20px;
+  gap: var(--hero-split-gap);
+  grid-auto-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+
 /* Short fade-in instead of a hard pop when a video frame or hover image is ready
    (T-193). Add .is-ready once something can paint. */
 .media-fade {
