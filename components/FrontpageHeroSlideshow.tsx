@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ImageField,
@@ -55,64 +55,6 @@ function isSplit(slide: Slide): boolean {
   return slide.video_layout === "Split screen";
 }
 
-/**
- * Preview-only (T-225): on Vercel preview builds, ?hero=full, ?hero=split or
- * ?hero=split-right puts a small sample clip on the first slide (with a
- * portrait clip as mobile_video; ?hero=no-mobile is full screen without it), so the
- * layouts can be seen before the Prismic fields exist. NEXT_PUBLIC_HERO_FIXTURE
- * is set by next.config.ts on preview builds only; on production it is empty,
- * this is never used and the bundler drops it. Delete this block, the
- * next.config.ts line and public/preview-fixtures/ once the editors have
- * signed off.
- */
-function subscribeNothing() {
-  return () => {};
-}
-
-const HERO_FIXTURE_ENABLED = process.env.NEXT_PUBLIC_HERO_FIXTURE === "1";
-
-function fixtureSlide(slide: Slide, mode: string | null): Slide {
-  if (!mode) return slide;
-  const file = (path: string) =>
-    ({ link_type: "Media", url: path }) as unknown as LinkToMediaField;
-  const poster = {
-    url: "/preview-fixtures/hero-sample-poster.jpg",
-    dimensions: { width: 1280, height: 720 },
-    alt: null,
-    copyright: null,
-    id: "hero-fixture-poster",
-    edit: { x: 0, y: 0, zoom: 1, background: "transparent" },
-  } as unknown as ImageField;
-  if (mode === "full") {
-    return {
-      ...slide,
-      video: file("/preview-fixtures/hero-sample.mp4"),
-      mobile_video: file("/preview-fixtures/hero-sample-portrait.mp4"),
-      video_poster: poster,
-      video_layout: "Full screen",
-    };
-  }
-  if (mode === "no-mobile") {
-    return {
-      ...slide,
-      video: file("/preview-fixtures/hero-sample.mp4"),
-      video_poster: poster,
-      video_layout: "Full screen",
-    };
-  }
-  if (mode === "split" || mode === "split-right") {
-    return {
-      ...slide,
-      video: file("/preview-fixtures/hero-sample.mp4"),
-      mobile_video: file("/preview-fixtures/hero-sample-portrait.mp4"),
-      video_poster: poster,
-      video_layout: "Split screen",
-      video_on_right: mode === "split-right",
-    };
-  }
-  return slide;
-}
-
 /** Poster for the video: the poster field if set, else the slide image. */
 function posterUrl(slide: Slide): string | undefined {
   const field =
@@ -121,8 +63,6 @@ function posterUrl(slide: Slide): string | undefined {
       : isFilled.image(slide.image)
         ? slide.image
         : null;
-  // Preview fixture poster is a same-origin path; imgix params only apply to Prismic URLs.
-  if (field?.url?.startsWith("/")) return field.url;
   return field
     ? (asImageSrc(field, { w: 1920, auto: ["format", "compress"] }) ?? undefined)
     : undefined;
@@ -281,24 +221,9 @@ interface FrontpageHeroSlideshowProps {
 const sectionVariants = getSectionVariants();
 
 export default function FrontpageHeroSlideshow({
-  slides: cmsSlides,
+  slides,
   interval = slideshowConfig.slideInterval,
 }: FrontpageHeroSlideshowProps) {
-  const fixtureMode = useSyncExternalStore(
-    subscribeNothing,
-    () =>
-      HERO_FIXTURE_ENABLED
-        ? new URLSearchParams(window.location.search).get("hero")
-        : null,
-    () => null,
-  );
-  const slides = useMemo(
-    () =>
-      HERO_FIXTURE_ENABLED && fixtureMode && cmsSlides.length > 0
-        ? [fixtureSlide(cmsSlides[0], fixtureMode), ...cmsSlides.slice(1)]
-        : cmsSlides,
-    [cmsSlides, fixtureMode],
-  );
   const [currentIndex, setCurrentIndex] = useState(0);
   const [lastInteraction, setLastInteraction] = useState(0);
   const { setIsDark, activeSection, previousSection } = useTheme();
