@@ -14,6 +14,11 @@
  * It is sized from the surrounding font size, so it keeps the size of the
  * text it replaced: the 18px header text was 100px wide, and
  * 100 / (1862.96 / 268.81) / 18 = 0.8em high.
+ *
+ * T-225: the artwork touches the edges of the viewBox. SVG clips to its viewport
+ * by default, which cuts off the antialiased bottom edge of the letters at
+ * fractional pixel positions. overflow-visible keeps those edges intact without
+ * changing the size or position of the logo.
  */
 const VIEWBOX = "0 0 1862.96 268.81";
 const HEIGHT_EM = 0.8;
@@ -53,7 +58,7 @@ export default function BrandWordmark({
         width={`${WIDTH_EM}em`}
         height={`${HEIGHT_EM}em`}
         fill="currentColor"
-        className="relative -top-[0.08em] inline-block max-w-full align-middle"
+        className="relative -top-[0.08em] inline-block max-w-full overflow-visible align-middle"
       >
         {PATHS.map((d, i) => (
           <path key={i} d={d} />
